@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:faker/faker.dart';
 import 'package:csv/csv.dart';
-import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 void main() {
@@ -37,6 +36,7 @@ class _MyAppState extends State<MyApp> {
         isLoading = true;
         status = "Generating records...";
       });
+      print("TRACE: Start generating CSV records");
 
       const errorRate = 0.01;
       final faker = Faker();
@@ -60,46 +60,46 @@ class _MyAppState extends State<MyApp> {
         ]);
 
         if (i % 500 == 0) {
-          setState(() {
-            progress = i / recordCount;
-            status = "Generating: ${(progress * 100).toStringAsFixed(0)}%";
-          });
+          progress = i / recordCount;
+          status = "Generating: ${(progress * 100).toStringAsFixed(0)}%";
+          setState(() {});
+          print("TRACE: Generated $i / $recordCount records");
           await Future.delayed(const Duration(milliseconds: 1));
         }
       }
 
-      setState(() {
-        status = "Converting to CSV...";
-      });
+      status = "Converting to CSV...";
+      setState(() {});
+      print("TRACE: Converting records to CSV format");
 
       final csv = const ListToCsvConverter().convert(csvData);
 
-      setState(() {
-        status = "Saving file...";
-      });
+      status = "Saving file...";
+      setState(() {});
+      print("TRACE: Saving CSV to local directory");
 
       final dir = await getApplicationDocumentsDirectory();
-      final pathFile = path.join(
-        dir.path,
-        'inventory_${recordCount}_records.csv',
-      );
+      final pathFile =
+          '${dir.path}${Platform.pathSeparator}inventory_${recordCount}_records.csv';
 
       final file = File(pathFile);
       await file.writeAsString(csv);
 
       final size = await file.length();
 
-      setState(() {
-        filePath = pathFile;
-        fileSize = size;
-        isLoading = false;
-        status = "Success";
-      });
-    } catch (e) {
-      setState(() {
-        isLoading = false;
-        status = "Error: $e";
-      });
+      filePath = pathFile;
+      fileSize = size;
+      isLoading = false;
+      status = "Success";
+      setState(() {});
+      print(
+        "TRACE: File saved successfully at $filePath (${fileSize / 1024} KB)",
+      );
+    } catch (e, st) {
+      isLoading = false;
+      status = "Error: $e";
+      setState(() {});
+      print("ERROR TRACE: $e\n$st");
     }
   }
 
@@ -160,25 +160,36 @@ class _MyAppState extends State<MyApp> {
 
 String _generateItemName(Faker faker, bool injectError) {
   if (injectError && Random().nextBool()) {
-    return Random().nextBool() ? 'Item,With,Commas' : 'L"quoted"Item';
+    final name = Random().nextBool() ? 'Item,With,Commas' : 'L"quoted"Item';
+    print("TRACE: Injected name error: $name");
+    return name;
   }
-  return '${faker.food.dish()} v${Random().nextInt(100)}';
+  final name = '${faker.food.dish()} v${Random().nextInt(100)}';
+  return name;
 }
 
 dynamic _generateQuantity(Random random, bool injectError) {
   if (injectError) {
-    return Random().nextBool() ? -1 : random.nextInt(2000);
+    final qty = Random().nextBool() ? -1 : random.nextInt(2000);
+    print("TRACE: Injected qty error: $qty");
+    return qty;
   }
   return random.nextInt(1000);
 }
 
 dynamic _generatePrice(Random random, bool injectError) {
-  if (injectError && Random().nextDouble() > 0.7) return 'invalid_price';
+  if (injectError && Random().nextDouble() > 0.7) {
+    print("TRACE: Injected price error");
+    return 'invalid_price';
+  }
   return (random.nextDouble() * 1000).toStringAsFixed(2);
 }
 
 String _generateCategory(Faker faker, bool injectError) {
-  if (injectError && Random().nextDouble() > 0.5) return '';
+  if (injectError && Random().nextDouble() > 0.5) {
+    print("TRACE: Injected category error");
+    return '';
+  }
   return faker.lorem.word();
 }
 
@@ -186,73 +197,3 @@ String _generateTimestamp(DateTime baseDate, int index, Random random) {
   final variation = index * random.nextInt(10);
   return baseDate.subtract(Duration(minutes: variation)).toIso8601String();
 }
-
-// import 'dart:io';
-// import 'dart:math';
-// import 'package:faker/faker.dart';
-// import 'package:csv/csv.dart';
-// import 'package:path/path.dart' as path;
-
-// void main() async {
-//   const recordCount = 35000; // Set between 25k-50k
-//   const errorRate = 0.00; // 0% invalid records
-
-//   final faker = Faker();
-//   final random = Random();
-//   final date = DateTime.now();
-
-//   List<List<dynamic>> csvData = [
-//     ['id', 'name', 'qty', 'price', 'category', 'last_updated'],
-//   ];
-
-//   for (int i = 1; i <= recordCount; i++) {
-//     // Introduce errors
-//     final injectError = random.nextDouble() < errorRate;
-
-//     csvData.add([
-//       i,
-//       _generateItemName(faker, injectError),
-//       _generateQuantity(random, injectError),
-//       _generatePrice(random, injectError),
-//       _generateCategory(faker, injectError),
-//       _generateTimestamp(date, i, random),
-//     ]);
-//   }
-
-//   final csv = const ListToCsvConverter().convert(csvData);
-//   final dir = Directory.current.path;
-//   final filePath = path.join(dir, 'inventory_${recordCount}_records.csv');
-
-//   await File(filePath).writeAsString(csv);
-//   print('Generated $filePath with ${recordCount} records');
-// }
-
-// String _generateItemName(Faker faker, bool injectError) {
-//   if (injectError && Random().nextBool()) {
-//     // Generate problematic names
-//     return Random().nextBool() ? 'Item,With,Commas' : 'L"quoted"Item';
-//   }
-//   return '${faker.food.dish()} v${Random().nextInt(100)}';
-// }
-
-// dynamic _generateQuantity(Random random, bool injectError) {
-//   if (injectError) {
-//     return Random().nextBool() ? -1 : null;
-//   }
-//   return random.nextInt(1000); // 0-1000
-// }
-
-// dynamic _generatePrice(Random random, bool injectError) {
-//   if (injectError && Random().nextDouble() > 0.7) return 'invalid_price';
-//   return (random.nextDouble() * 1000).toStringAsFixed(2);
-// }
-
-// String _generateCategory(Faker faker, bool injectError) {
-//   if (injectError && Random().nextDouble() > 0.5) return '';
-//   return faker.lorem.word();
-// }
-
-// String _generateTimestamp(DateTime baseDate, int index, Random random) {
-//   final variation = index * random.nextInt(10);
-//   return baseDate.subtract(Duration(minutes: variation)).toIso8601String();
-// }
